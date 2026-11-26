@@ -17,6 +17,13 @@ const isAuthError = (errors: GraphQLError[] = []) =>
       /not (authenticated|logged in|authorized)|unauthori[sz]ed|jwt|token (expired|invalid)/i.test(e.message),
   );
 
+/**
+ * Alugha answers `viewer: null` (no error) for a session it no longer
+ * recognises, as for an anonymous visitor: that is an expired session too.
+ */
+const isAnonymous = (res: { data?: unknown; errors?: GraphQLError[] }) =>
+  !res.errors?.length && (res.data as { viewer?: unknown } | undefined)?.viewer === null;
+
 async function post<T>(
   query: string,
   variables: Record<string, unknown>,
@@ -159,12 +166,13 @@ async function runGql<T>(query: string, variables: Record<string, unknown>): Pro
   }
 
   let res = await post<T>(query, variables, { clientId: MAIN_CLIENT_ID, account });
-  if (isAuthError(res.errors)) {
+  if (isAuthError(res.errors) || isAnonymous(res)) {
     account = await renewSession(account);
     saveAccount(account);
     res = await post<T>(query, variables, { clientId: MAIN_CLIENT_ID, account });
   }
 
+  if (isAnonymous(res)) throw new CliError(401, "Alugha does not recognise this session, even after logging in again");
   if (res.errors?.length) {
     const message = res.errors.map((e) => e.message).join("; ");
     const code = isAuthError(res.errors) ? 401 : /not found/i.test(message) ? 404 : /permission|forbidden|not allowed/i.test(message) ? 403 : 1;

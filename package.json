@@ -1,6 +1,6 @@
 {
   "name": "esm-alugha-cli",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "CLI for Alugha (video hosting) used by Encounter ESM: videos, tracks, subtitles, audio, publishing",
   "type": "module",
   "bin": {
